@@ -1,0 +1,235 @@
+import React, { useState } from "react";
+
+// Pacific Sprint - Single-file React App (Starter)
+// - Uses Tailwind for styling (assumes Tailwind is available in the build)
+// - Implements: job request form, contact details, embedded map link, and Stripe checkout flow placeholder
+// - To make payments live you'll need a small serverless endpoint (example provided in the README below)
+
+export default function PacificSprintApp() {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [pickup, setPickup] = useState("");
+  const [dropoff, setDropoff] = useState("");
+  const [serviceType, setServiceType] = useState("Local delivery");
+  const [notes, setNotes] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+
+  // Send a job request to your backend (or email via serverless function)
+  async function submitRequest(e) {
+    e.preventDefault();
+    setLoading(true);
+    setErrorMessage("");
+    setSuccessMessage("");
+
+    // Basic validation
+    if (!phone || !pickup || !dropoff) {
+      setErrorMessage("Please include your phone number, pickup and dropoff locations.");
+      setLoading(false);
+      return;
+    }
+
+    try {
+      // POST to your serverless endpoint which should do two things:
+      // 1) create a record (email, db, SMS) for you
+      // 2) optionally return a Stripe Checkout session URL for payment
+      const res = await fetch("/api/create-job", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, phone, email, pickup, dropoff, serviceType, notes }),
+      });
+
+      const json = await res.json();
+
+      if (json?.checkoutUrl) {
+        // If backend returns a Stripe Checkout URL, redirect customer to pay
+        window.location.href = json.checkoutUrl;
+        return;
+      }
+
+      if (json?.ok) {
+        setSuccessMessage("Request received — I will contact you shortly.");
+        // Optionally open Google Maps directions in new tab for your convenience
+        const gmUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(
+          pickup
+        )}&destination=${encodeURIComponent(dropoff)}&travelmode=driving`;
+        window.open(gmUrl, "_blank");
+      } else {
+        setErrorMessage(json?.error || "There was a problem — try again later.");
+      }
+    } catch (err) {
+      setErrorMessage(err.message || "Network error");
+    }
+
+    setLoading(false);
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 p-6 flex items-start justify-center">
+      <div className="w-full max-w-3xl bg-white shadow-lg rounded-lg p-6">
+        <header className="text-center mb-6">
+          <h1 className="text-3xl font-bold">Pacific Sprint</h1>
+          <p className="mt-1 text-sm text-slate-600">San Pedro & South Bay — Professional. Safe. Reliable.</p>
+        </header>
+
+        <main className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <section className="p-4 border rounded-md">
+            <h2 className="text-xl font-semibold mb-3">Request a Job</h2>
+            <form onSubmit={submitRequest} className="space-y-3">
+              <input
+                className="w-full p-2 border rounded"
+                placeholder="Your name (optional)"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <input
+                className="w-full p-2 border rounded"
+                placeholder="Phone (best way to reach you)"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                required
+              />
+              <input
+                className="w-full p-2 border rounded"
+                placeholder="Email (optional)"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+
+              <select
+                className="w-full p-2 border rounded"
+                value={serviceType}
+                onChange={(e) => setServiceType(e.target.value)}
+              >
+                <option>Local delivery</option>
+                <option>Light handywork</option>
+                <option>Emergency assistance</option>
+                <option>Other</option>
+              </select>
+
+              <input
+                className="w-full p-2 border rounded"
+                placeholder="Pickup address"
+                value={pickup}
+                onChange={(e) => setPickup(e.target.value)}
+                required
+              />
+              <input
+                className="w-full p-2 border rounded"
+                placeholder="Dropoff / destination address"
+                value={dropoff}
+                onChange={(e) => setDropoff(e.target.value)}
+                required
+              />
+              <textarea
+                className="w-full p-2 border rounded"
+                placeholder="Notes, size of items, stairs, timing, etc."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="px-4 py-2 bg-sky-600 text-white rounded disabled:opacity-60"
+                >
+                  {loading ? "Sending..." : "Request & Pay (if required)"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Quick route to open Google Maps with pickup as origin
+                    if (pickup && dropoff) {
+                      const gm = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(
+                        pickup
+                      )}&destination=${encodeURIComponent(dropoff)}&travelmode=driving`;
+                      window.open(gm, "_blank");
+                    } else alert("Enter pickup and dropoff to preview directions.");
+                  }}
+                  className="px-3 py-2 border rounded"
+                >
+                  Preview Directions
+                </button>
+              </div>
+
+              {errorMessage && <p className="text-red-600">{errorMessage}</p>}
+              {successMessage && <p className="text-green-600">{successMessage}</p>}
+            </form>
+
+            <div className="mt-4 text-xs text-slate-500">
+              <p><strong>Services:</strong> local deliveries (prescriptions, groceries, food, materials & furniture), light handywork (furniture assembly, moving, small tasks), emergency assistance.</p>
+            </div>
+          </section>
+
+          <aside className="p-4 border rounded-md">
+            <h3 className="text-lg font-semibold mb-2">Contact & Info</h3>
+            <p className="mb-2">Call or text: <a href="tel:+15622459730" className="text-sky-600">(562) 245-9730</a></p>
+            <p className="mb-2">Owner: Albert</p>
+            <p className="mb-4 text-sm text-slate-600">Operating in San Pedro & South Bay. Flexible pricing.</p>
+
+            <h4 className="font-semibold">Quick Links</h4>
+            <ul className="list-disc list-inside text-sm mt-2 text-slate-700">
+              <li className="mt-1">Call / Text opens phone dialer</li>
+              <li className="mt-1">Request form notifies you via the serverless function</li>
+              <li className="mt-1">Preview directions opens Google Maps</li>
+            </ul>
+
+            <div className="mt-4">
+              <h4 className="font-semibold">Notes for Deployment</h4>
+              <ol className="list-decimal list-inside text-sm mt-2 text-slate-700">
+                <li>Deploy to Vercel / Netlify / Render for instant hosting.</li>
+                <li>Create a serverless endpoint at <code>/api/create-job</code> to accept POST requests.
+                  This endpoint should (a) notify you (email, SMS via Twilio, or Slack) and (b) optionally return a Stripe Checkout session URL.
+                </li>
+                <li>Use HTTPS and secure environment variables for API keys (TWILIO, STRIPE_SECRET).</li>
+              </ol>
+            </div>
+          </aside>
+        </main>
+
+        <footer className="text-center mt-6 text-xs text-slate-500">© Pacific Sprint — Professional. Safe. Reliable.</footer>
+      </div>
+    </div>
+  );
+}
+
+/*
+README - How to wire this up (summary)
+
+1) Frontend: This file is a React component (export default). Create a fresh Vite or Create React App project and include TailwindCSS to match the styles used here.
+
+2) Serverless function: Example endpoint for /api/create-job (Node.js / Vercel Serverless) - responsible for:
+   - Accepting the POST payload (name, phone, pickup, dropoff, serviceType, notes)
+   - Sending an SMS/notification to you (Twilio or any SMS/email service)
+   - Optionally creating a Stripe Checkout Session and returning { checkoutUrl }
+
+Example (minimal) serverless code (node/express-like pseudocode):
+
+// serverless/create-job.js (Vercel / Netlify function)
+
+// const stripe = require('stripe')(process.env.STRIPE_SECRET);
+// const twilio = require('twilio')(process.env.TWILIO_SID, process.env.TWILIO_TOKEN);
+
+// module.exports = async (req, res) => {
+//   const { name, phone, pickup, dropoff, serviceType, notes } = req.body;
+//   // Save to DB or send SMS/email to you
+//   await twilio.messages.create({ body: `New job: ${serviceType} - ${pickup} -> ${dropoff} - ${phone}`, from: process.env.TWILIO_FROM, to: process.env.MY_PHONE });
+//
+//   // Optional: create a Stripe checkout session for a recommended deposit/fee
+//   // const session = await stripe.checkout.sessions.create({ payment_method_types: ['card'], line_items: [{price_data: {currency:'usd',product_data:{name:`${serviceType} - Pacific Sprint`},unit_amount:2500},quantity:1}],mode:'payment', success_url:process.env.SUCCESS_URL, cancel_url:process.env.CANCEL_URL });
+//
+//   // res.json({ ok:true, checkoutUrl: session ? session.url : undefined });
+// };
+
+3) Stripe & Payments: If you want to accept payments on the spot, create a Stripe account, and implement a serverless function to create Checkout Sessions. Frontend will redirect to the returned checkoutUrl.
+
+4) SMS & Notifications: Twilio is an easy option for SMS; send yourself a text on each job and send the customer a confirmation.
+
+5) Deployment: Vercel (frontend + serverless functions) is a simple path. Store keys in environment variables.
+
+If you'd like, I can modify the UI (colors, logo, wording), or expand the serverless example into a ready-to-deploy function with exact code for Vercel. Just tell me which parts you want next.
+*/
